@@ -24,6 +24,9 @@ public class OpenRouterClient implements LlmClient {
     /** 무료 모델 중 하나를 OpenRouter 가 골라 주는 라우터. 목록 맨 끝의 마지막 대비책 */
     static final String FREE_ROUTER = "openrouter/free";
 
+    /** 상담 JSON 한 건에 충분한 출력 토큰 상한 */
+    static final int MAX_TOKENS = 1500;
+
     private final RestClient restClient;
     private final List<String> models;
 
@@ -59,7 +62,8 @@ public class OpenRouterClient implements LlmClient {
                         Map.of("role", "system", "content", system),
                         Map.of("role", "user", "content", user)),
                 "response_format", Map.of("type", "json_object"),
-                "temperature", 0.2);
+                "temperature", 0.2,
+                "max_tokens", MAX_TOKENS);   // 답변 길이 상한: 무료 모델이 길게 써서 시간 초과 나는 것 방지
     }
 
     @Override

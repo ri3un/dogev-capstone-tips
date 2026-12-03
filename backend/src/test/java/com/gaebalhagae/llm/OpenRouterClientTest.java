@@ -32,5 +32,6 @@ class OpenRouterClientTest {
                 List.of("a:free", OpenRouterClient.FREE_ROUTER), "sys", "user");
         assertThat(body.get("model")).isEqualTo("a:free");
         assertThat(body.get("models")).isEqualTo(List.of("a:free", OpenRouterClient.FREE_ROUTER));
+        assertThat(body.get("max_tokens")).isEqualTo(OpenRouterClient.MAX_TOKENS);
     }
 }
