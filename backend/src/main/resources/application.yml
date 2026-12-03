@@ -77,7 +77,8 @@ llm:
   openrouter:
     base-url: https://openrouter.ai/api/v1
     api-key: ${OPENROUTER_API_KEY:}
-    model: ${OPENROUTER_MODEL:nvidia/nemotron-3.5-super-vl:free}   # deepseek 무료판 종료(2026-11 404)
+    # 쉼표로 여러 개 적으면 앞 모델이 오류일 때 다음 모델로 넘어감. 맨 끝에 openrouter/free(무료 자동 선택)가 자동으로 붙음
+    model: ${OPENROUTER_MODEL:nvidia/nemotron-3.5-lightning:free,nvidia/nemotron-3.5-super-vl:free}
   # AI 상담에서 모델 하나를 기다리는 최대 시간 (결정 14)
   consult-timeout-seconds: 15
 
