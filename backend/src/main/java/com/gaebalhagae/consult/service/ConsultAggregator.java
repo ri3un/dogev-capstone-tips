@@ -51,7 +51,7 @@ public final class ConsultAggregator {
         List<String> reasons = answers.stream().flatMap(a -> a.reasons().stream()).filter(Objects::nonNull)
                 .map(String::strip).filter(s -> !s.isEmpty()).distinct().limit(2).toList();
         summary.add(reasons.isEmpty() ? "자세한 내용은 모델별 답변을 확인하세요."
-                : "주요 근거: " + String.join(", ", reasons));
+                : "주요 근거:\n· " + String.join("\n· ", reasons)); // 근거마다 줄바꿈 (화면은 whitespace-pre-line)
 
         List<String> notices = new ArrayList<>();
         if (emergency) {
