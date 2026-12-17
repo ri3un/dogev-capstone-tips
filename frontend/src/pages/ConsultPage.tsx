@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from '../components/common/toast'
 import PawLoading from '../components/common/PawLoading'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
@@ -41,11 +41,28 @@ export default function ConsultPage() {
 
   const { dog, loading } = useCurrentDog()
   const dogId = dog?.id
-  const { data: history, reload: reloadHistory } = useApi(() => (dogId ? consultApi.list(dogId) : null), [dogId])
+  const { data: history, error: historyError, reload: reloadHistory } = useApi(() => (dogId ? consultApi.list(dogId) : null), [dogId])
   const { data: memos } = useApi(() => (dogId ? questionApi.list(dogId) : null), [dogId])
   const { data: loaded, setData: setResult, loading: resultLoading } = useApi(() => (consultId ? consultApi.get(consultId) : null), [consultId])
   const R = consultId ? loaded : undefined // '새 상담'으로 /consult 에 오면 이전 답변을 숨김
   const [deleting, setDeleting] = useState<number | null>(null)
+  // 지난 상담 내역: 시계 버튼 클릭으로 열고 닫음 (마우스 올리면 펼쳐지는 것도 유지)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const historyRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!historyOpen) return
+    const onDown = (e: MouseEvent) => {
+      // 삭제 확인 창을 누를 때는 닫지 않음
+      if (deleting == null && !historyRef.current?.contains(e.target as Node)) setHistoryOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setHistoryOpen(false)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [historyOpen, deleting])
   const removeConsult = async (id: number) => {
     try {
       await consultApi.remove(id)
@@ -106,25 +123,45 @@ export default function ConsultPage() {
     }
   }
 
+  const shown = historyOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100' // 펼친 상태에서만 글자 보임
   return (
     <div className="relative flex w-full flex-col">
-      {/* 지난 상담 내역: 마우스를 올리면 펼쳐집니다. */}
-      <aside className="group fixed top-20 bottom-0 left-0 z-40 flex w-16 flex-col overflow-hidden bg-surface-container-lowest shadow-[8px_0_32px_rgba(74,52,38,0.07)] transition-all duration-300 hover:w-72">
+      {/* 지난 상담 내역: 시계 버튼을 누르거나 마우스를 올리면 펼쳐집니다. */}
+      <aside ref={historyRef} className={`group fixed top-20 bottom-0 left-0 z-40 flex flex-col overflow-hidden bg-surface-container-lowest shadow-[8px_0_32px_rgba(74,52,38,0.07)] transition-all duration-300 ${historyOpen ? 'w-72' : 'w-16 hover:w-72'}`}>
         <div className="flex h-full flex-col p-3.5">
           <div className="mb-6 flex items-center gap-3.5 px-1 py-1">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-surface-container text-primary transition-transform group-hover:scale-105">
+            <button
+              type="button"
+              aria-label="지난 상담 내역 열기"
+              aria-expanded={historyOpen}
+              onClick={() => setHistoryOpen((o) => !o)}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-surface-container text-primary transition-transform hover:bg-surface-container-high group-hover:scale-105"
+            >
               <Icon name="history" className="text-[20px]" />
-            </div>
-            <div className="flex min-w-0 flex-col whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+            </button>
+            <div className={`flex min-w-0 flex-col whitespace-nowrap transition-opacity duration-200 ${shown}`}>
               <span className="text-label-lg font-semibold tracking-tight">지난 상담 내역</span>
               <span className="text-label-sm text-outline">{dog.name}의 상담 기록</span>
             </div>
           </div>
-          <div className="flex-1 space-y-2 overflow-y-auto pr-1 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+          <div className={`flex-1 space-y-2 overflow-y-auto pr-1 transition-opacity duration-200 ${shown}`}>
+            {historyError ? (
+              <div className="flex flex-col items-start gap-2 px-1 text-body-sm text-on-surface-variant">
+                상담 기록을 불러오지 못했어요.
+                <button type="button" onClick={reloadHistory} className="rounded-md bg-surface-container px-2.5 py-1 text-label-sm hover:bg-surface-container-high">
+                  다시 시도
+                </button>
+              </div>
+            ) : history?.length === 0 ? (
+              <p className="px-1 text-body-sm text-outline">아직 상담 기록이 없어요.</p>
+            ) : null}
             {(history ?? []).map((h) => {
               const on = h.id === consultId // 지금 보고 있는 상담
               return (
-                <Link key={h.id} to={`/consult/${h.id}`} onClick={reset} className={`block rounded-xl p-3 transition-all ${on ? 'bg-surface-container-low hover:bg-surface-container' : 'hover:bg-surface-container-low'}`}>
+                <Link key={h.id} to={`/consult/${h.id}`} onClick={() => {
+                  reset()
+                  setHistoryOpen(false)
+                }} className={`block rounded-xl p-3 transition-all ${on ? 'bg-surface-container-low hover:bg-surface-container' : 'hover:bg-surface-container-low'}`}>
                   <div className="mb-1 flex items-center justify-between text-label-sm text-outline">
                     {whenText(h.createdAt)}
                     <span className="flex items-center gap-1">
@@ -148,12 +185,13 @@ export default function ConsultPage() {
               )
             })}
           </div>
-          <div className="mt-auto pt-4 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+          <div className={`mt-auto pt-4 transition-opacity duration-200 ${shown}`}>
             <button
               type="button"
               onClick={() => {
                 setQuestion('')
                 reset()
+                setHistoryOpen(false)
                 navigate('/consult')
               }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-surface-container px-3 py-2.5 text-label-md text-on-surface-variant transition-all hover:bg-surface-container-high">
               <Icon name="add" className="text-[18px] text-primary" />
