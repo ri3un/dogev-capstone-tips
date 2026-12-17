@@ -6,6 +6,7 @@ import { dogApi, familyApi } from '../api/endpoints'
 import Icon from '../components/common/Icon'
 import { card, primaryBtn } from '../components/common/styles'
 import { useApi } from '../hooks/useApi'
+import { useDogStore } from '../stores/dogStore'
 
 type ViewState = 'GUEST' | 'OK' | 'ALONE_WITH_DOGS' | 'WITH_OTHERS' | 'SAME_GROUP' | 'FULL' | 'INVALID'
 const STATES: ViewState[] = ['GUEST', 'OK', 'ALONE_WITH_DOGS', 'WITH_OTHERS', 'SAME_GROUP', 'FULL', 'INVALID']
@@ -57,7 +58,7 @@ export default function InvitePage() {
   const accept = async () => {
     try {
       await familyApi.accept(code)
-      localStorage.removeItem('dogId')
+      useDogStore.getState().clear()
       navigate('/', { replace: true })
     } catch (e) {
       setAcceptError((e as { message?: string }).message ?? '참여하지 못했어요')

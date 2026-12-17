@@ -1,6 +1,7 @@
 import type { NavigateFunction } from 'react-router'
 import { TOKEN_KEY } from './client'
 import { dogApi } from './endpoints'
+import { useDogStore } from '../stores/dogStore'
 
 /** 로그인 성공 뒤 공통 처리: 토큰 저장 → 초대 링크로 왔으면 초대 화면 → 반려견이 없으면 온보딩 */
 export async function finishLogin(token: string, navigate: NavigateFunction) {
@@ -17,5 +18,5 @@ export async function finishLogin(token: string, navigate: NavigateFunction) {
 
 export function logout() {
   localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem('dogId')
+  useDogStore.getState().clear()
 }
