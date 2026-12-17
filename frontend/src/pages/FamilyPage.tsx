@@ -9,6 +9,7 @@ import { card, input } from '../components/common/styles'
 import { useApi } from '../hooks/useApi'
 import { useCurrentDog } from '../hooks/useCurrentDog'
 import { copyText } from '../utils/clipboard'
+import { useDogStore } from '../stores/dogStore'
 
 type Member = FamilyMemberItem
 type Pending = { kind: 'kick' | 'owner'; member: Member } | { kind: 'leave' }
@@ -68,7 +69,7 @@ export default function FamilyPage() {
     if (p.kind === 'owner') await run(() => familyApi.transferOwner(p.member.memberId))
     if (p.kind === 'leave' && !mustHandOver) {
       await run(() => familyApi.leave())
-      localStorage.removeItem('dogId')
+      useDogStore.getState().clear()
       navigate('/onboarding')
     }
   }

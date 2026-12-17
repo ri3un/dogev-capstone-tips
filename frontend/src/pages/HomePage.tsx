@@ -59,7 +59,8 @@ export default function HomePage() {
   const [showFamily, setShowFamily] = useState(false)
   const [busy, setBusy] = useState<RecordCategory | null>(null)
 
-  const { dog, loading } = useCurrentDog()
+  const { dog, dogs, select, loading } = useCurrentDog()
+  const [pickOpen, setPickOpen] = useState(false) // 반려견 전환 팝업
   const dogId = dog?.id
   const today = todayStr()
   const { data: nutrition } = useApi(() => (dogId ? dogApi.nutrition(dogId) : null), [dogId])
@@ -119,7 +120,42 @@ export default function HomePage() {
         ))}
         <div className="relative mx-auto flex w-full max-w-[1080px] flex-col gap-5 px-5">
           <div className="flex items-center justify-center gap-4">
-            <Photo src={dog.photoUrl ?? undefined} alt={`${dog.name} 사진`} dog className="h-14 w-14 shrink-0 rounded-full ring-1 ring-primary-container ring-offset-2" />
+            {dogs.length > 1 ? (
+              // 2마리 이상이면 사진을 눌러 반려견 전환
+              <div className="relative shrink-0">
+                <button type="button" aria-label="반려견 바꾸기" aria-expanded={pickOpen} onClick={() => setPickOpen((o) => !o)} className="relative block rounded-full">
+                  <Photo src={dog.photoUrl ?? undefined} alt={`${dog.name} 사진`} dog className="h-14 w-14 rounded-full ring-1 ring-primary-container ring-offset-2" />
+                  <span className="absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary-container text-white shadow">
+                    <Icon name="expand_more" className="text-[16px]" />
+                  </span>
+                </button>
+                {pickOpen && (
+                  <>
+                    <button type="button" aria-label="닫기" className="fixed inset-0 z-40 cursor-default" onClick={() => setPickOpen(false)} />
+                    <ul className="absolute top-full left-0 z-50 mt-2 w-52 rounded-xl bg-surface-container-lowest p-1.5 shadow-[0_8px_28px_-4px_rgba(74,52,38,0.18)]">
+                      {dogs.map((d) => (
+                        <li key={d.id}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              select(d.id)
+                              setPickOpen(false)
+                            }}
+                            className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-surface-container-low ${d.id === dog.id ? 'font-bold' : ''}`}
+                          >
+                            <Photo src={d.photoUrl ?? undefined} alt={d.name} dog className="h-8 w-8 shrink-0 rounded-full" />
+                            <span className="flex-1 truncate">{d.name}</span>
+                            {d.id === dog.id && <Icon name="check" className="text-[18px] text-primary" />}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            ) : (
+              <Photo src={dog.photoUrl ?? undefined} alt={`${dog.name} 사진`} dog className="h-14 w-14 shrink-0 rounded-full ring-1 ring-primary-container ring-offset-2" />
+            )}
             <h1 className="text-[22px] font-bold tracking-tight">
               {dog.name}, 오늘은 뭘 했나요? <span className="text-primary-container">기록하고 물어보세요.</span>
             </h1>

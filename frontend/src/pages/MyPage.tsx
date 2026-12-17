@@ -21,7 +21,7 @@ const PROVIDER = {
 export default function MyPage() {
   const { data: ME, loading } = useApi(() => authApi.me(), [])
   const { data: FAMILY } = useApi(() => familyApi.get(), [])
-  const { dogs } = useCurrentDog()
+  const { dog: current, dogs, select } = useCurrentDog()
   const isAdmin = ME?.role === 'ADMIN'
   const { data: pendingList } = useApi(() => (isAdmin ? adminApi.requests('PENDING') : null), [isAdmin])
   const navigate = useNavigate()
@@ -67,19 +67,41 @@ export default function MyPage() {
 
       <section className={`${card} p-6`}>
         <h2 className="mb-3 text-body-lg font-bold">우리 반려견</h2>
+        {dogs.length > 1 && <p className="-mt-2 mb-3 text-label-sm text-outline">카드를 누르면 모든 화면이 그 반려견 기준으로 바뀌어요.</p>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {dogs.map((DOG) => (
-            <Link key={DOG.id} to={`/dogs/${DOG.id}/edit`} className="flex items-center gap-3 rounded-xl bg-surface-container-low p-3 hover:bg-surface-container">
-              <Photo src={DOG.photoUrl ?? undefined} alt={DOG.name} dog className="h-14 w-14 rounded-full" />
-              <div className="flex-1">
-                <p className="font-bold">{DOG.name}</p>
-                <p className="text-label-sm text-outline">
-                  {DOG.breed} · {ageText(DOG.ageMonths)} · {DOG.weightKg}kg
-                </p>
+          {dogs.map((DOG) => {
+            const on = DOG.id === current?.id // 지금 고른 반려견
+            return (
+              // 카드 클릭 = 선택, 편집은 안쪽 "수정" 버튼
+              <div
+                key={DOG.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={on}
+                onClick={() => select(DOG.id)}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), select(DOG.id))}
+                className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 bg-surface-container-low p-3 hover:bg-surface-container ${on ? 'border-primary-container' : 'border-transparent'}`}
+              >
+                <Photo src={DOG.photoUrl ?? undefined} alt={DOG.name} dog className="h-14 w-14 rounded-full" />
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 font-bold">
+                    {DOG.name}
+                    {on && <span className="rounded-md bg-primary-container px-1.5 py-0.5 text-label-sm font-semibold text-white">선택됨</span>}
+                  </p>
+                  <p className="text-label-sm text-outline">
+                    {DOG.breed} · {ageText(DOG.ageMonths)} · {DOG.weightKg}kg
+                  </p>
+                </div>
+                <Link
+                  to={`/dogs/${DOG.id}/edit`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="shrink-0 rounded-md px-2.5 py-1.5 text-label-md font-semibold text-on-surface-variant hover:bg-surface-container-high"
+                >
+                  수정
+                </Link>
               </div>
-              <Icon name="chevron_right" className="text-[20px] text-outline" />
-            </Link>
-          ))}
+            )
+          })}
           <Link to="/dogs/new" className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-outline-variant p-3 text-label-lg font-semibold text-on-surface-variant hover:border-primary-container hover:text-primary">
             <Icon name="add" className="text-[20px]" />
             반려견 추가

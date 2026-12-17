@@ -9,6 +9,7 @@ import Icon from '../components/common/Icon'
 import Photo from '../components/common/Photo'
 import { card, chip, ghostBtn, input, primaryBtn } from '../components/common/styles'
 import { useApi } from '../hooks/useApi'
+import { useDogStore } from '../stores/dogStore'
 
 type Sex = 'MALE' | 'FEMALE'
 interface Form {
@@ -117,7 +118,7 @@ export default function DogFormPage() {
     try {
       const saved = dog ? await dogApi.update(dog.id, toInput(form)) : await dogApi.create(toInput(form))
       if (photo) await dogApi.photo(saved.id, photo.file)
-      if (!dog) localStorage.setItem('dogId', String(saved.id))
+      if (!dog) useDogStore.getState().select(saved.id) // 새로 등록한 반려견을 바로 선택
       navigate('/')
     } catch (err) {
       setServerError((err as { message?: string }).message ?? '저장하지 못했어요')
@@ -132,7 +133,7 @@ export default function DogFormPage() {
   const remove = async () => {
     if (!dog) return
     await dogApi.remove(dog.id)
-    localStorage.removeItem('dogId')
+    useDogStore.getState().clear()
     navigate('/my')
   }
 
