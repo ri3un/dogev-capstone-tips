@@ -21,9 +21,11 @@
 
 ```bash
 docker compose -f docker-compose.dev.yml up -d   # MySQL만 실행 (127.0.0.1:3306)
-cd backend && ./gradlew bootRun                  # 백엔드 (local 프로필)
+cd backend && ./gradlew bootRun                  # 백엔드 (.env 의 SPRING_PROFILES_ACTIVE=local)
 cd frontend && nvm use && npm install && npm run dev   # 프론트엔드
 ```
+
+> 프로필 기본값은 `prod`입니다. 로컬에서는 `.env`에 `SPRING_PROFILES_ACTIVE=local`을 꼭 넣어야 닉네임 로그인(dev-login)이 열리고, 빠뜨리면 `JWT_SECRET`이 32바이트 미만일 때 서버가 뜨지 않습니다.
 
 **배포 (EC2)**
 
