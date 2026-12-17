@@ -304,7 +304,7 @@ export default function ConsultPage() {
             {R.summary.map((line, i) => (
               <li key={i} className="flex items-start gap-3">
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-container text-label-sm text-on-primary">{i + 1}</span>
-                <p className="leading-relaxed">{line}</p>
+                <p className="whitespace-pre-line leading-relaxed">{line}</p>
               </li>
             ))}
           </ol>

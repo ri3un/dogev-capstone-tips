@@ -2,7 +2,8 @@ spring:
   application:
     name: backend
   profiles:
-    active: ${SPRING_PROFILES_ACTIVE:local}
+    # 기본은 prod(dev-login 닫힘). 로컬은 .env 에 SPRING_PROFILES_ACTIVE=local
+    active: ${SPRING_PROFILES_ACTIVE:prod}
   # 저장소 루트의 .env 를 읽습니다(backend 폴더에서 실행 기준). 파일이 없으면 건너뜁니다.
   config:
     import: optional:file:../.env[.properties]

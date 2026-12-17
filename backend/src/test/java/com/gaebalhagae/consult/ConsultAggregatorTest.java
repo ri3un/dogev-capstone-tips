@@ -51,4 +51,12 @@ class ConsultAggregatorTest {
         assertThat(r.visitVet()).isTrue();
         assertThat(r.summary().get(0)).doesNotContain("지켜봐도");
     }
+
+    @Test
+    void 주요_근거는_줄마다_하나씩() {
+        var r = ConsultAggregator.aggregate(List.of(a(Urgency.LOW, false, "식욕 정상"),
+                a(Urgency.MEDIUM, false, "탈수 주의")), false);
+
+        assertThat(r.summary()).last().isEqualTo("주요 근거:\n· 식욕 정상\n· 탈수 주의");
+    }
 }

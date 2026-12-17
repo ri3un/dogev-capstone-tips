@@ -136,7 +136,9 @@ export default function RecordsPage() {
   const diff = ws.length > 1 ? Math.round((ws.at(-1)!.weightKg - ws[0].weightKg) * 10) / 10 : null
   const WEIGHT = {
     current: current ?? '-',
-    diff: diff == null ? '변화 없음' : `${diff > 0 ? '+' : ''}${diff}kg`,
+    // 기록 2건 미만이면 비교 대상이 없음, 2건 이상인데 차이 0이면 변화 없음
+    diff: diff == null ? '비교할 기록이 아직 없어요'
+      : `5개월 전 대비 ${diff === 0 ? '변화 없음' : `${diff > 0 ? '+' : ''}${diff}kg`}`,
     note: current ? `${dog?.name ?? ''} 최근 5개월 기록 ${ws.length}건` : '체중 기록이 아직 없어요',
     labels: [ws[0], ws[Math.floor(ws.length / 2)], ws.at(-1)]
       .filter((p, i, arr) => p && arr.indexOf(p) === i)
@@ -213,8 +215,8 @@ export default function RecordsPage() {
               <div className="flex items-center gap-2.5">
                 <span className="text-label-md text-outline">최근 측정한 체중</span>
                 <span className="inline-flex items-center gap-1 rounded-md bg-tertiary-fixed px-2 py-0.5 text-label-sm text-on-tertiary-fixed-variant">
-                  <Icon name="trending_up" className="text-[13px]" />
-                  5개월 전 대비 {WEIGHT.diff}
+                  {diff != null && <Icon name="trending_up" className="text-[13px]" />}
+                  {WEIGHT.diff}
                 </span>
               </div>
               <div className="mt-0.5 flex items-baseline gap-2">
