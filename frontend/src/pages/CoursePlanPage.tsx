@@ -26,6 +26,7 @@ const TYPE_CHIP: Partial<Record<PlaceCategory, { label: string; icon: string; co
 const ADDABLE: PlaceCategory[] = ['PARK', 'CAFE', 'RESTAURANT']
 const MAX_STOPS = 3 // 서버 CourseDtos.Recommend placeTypes @Size(max = 3)
 const MAX_EXCLUDED = 500 // 서버 excludePlaceIds @Size(max = 500)
+const ANYANG_KEY = 'course.useAnyang' // 안양 위치 토글 저장 키 (localStorage)
 // 코스 화면 테마 칩에서 넘어오면 들를 곳 순서를 미리 채움
 const THEME_ORDER: Record<string, PlaceCategory[]> = {
   light: ['PARK', 'CAFE'],
@@ -58,14 +59,22 @@ export default function CoursePlanPage() {
   const [naverMap, setNaverMap] = useState<NaverMapInstance | null>(null)
 
   const { dog, loading: dogLoading } = useCurrentDog()
-  const pos = useMyLocation()
+  const myPos = useMyLocation()
+  // 토글 on: 출발 위치를 안양(평촌역)으로 고정, off: 브라우저 현재 위치. 새로고침해도 유지
+  const [useAnyang, setUseAnyang] = useState(() => localStorage.getItem(ANYANG_KEY) === 'on')
+  const toggleAnyang = () => {
+    const next = !useAnyang
+    localStorage.setItem(ANYANG_KEY, next ? 'on' : 'off')
+    setUseAnyang(next)
+  }
+  const pos = useAnyang ? FALLBACK_LOCATION : myPos
   const { data: course, setData: setCourse } = useApi(() => (courseId ? courseApi.get(courseId) : null), [courseId])
 
   if (dogLoading) return <PawLoading />
   if (!dog) return <Navigate to="/onboarding" replace />
 
-  // 반려견·거리·들를 곳 중 하나라도 바뀌면 이전 코스 제외 목록은 무효
-  const conditionKey = JSON.stringify([dog.id, distance, order])
+  // 반려견·거리·들를 곳·출발 위치 중 하나라도 바뀌면 이전 코스 제외 목록은 무효
+  const conditionKey = JSON.stringify([dog.id, distance, order, useAnyang])
   const excluded = shown.key === conditionKey ? shown.ids : []
 
   // 드래그한 칩을 놓은 자리와 바꿉니다.
@@ -206,17 +215,29 @@ export default function CoursePlanPage() {
 
           <div className="flex flex-col gap-2">
             <Label icon="home_pin" text="출발 위치" hint="집 또는 현재 위치" />
-            <div className="relative flex items-center">
-              <input
-                readOnly
-                value={!pos ? '위치 확인 중…' : pos === FALLBACK_LOCATION ? '안양 평촌역 (위치 권한 없음)' : '현재 위치'}
-                className="h-12 w-full cursor-default rounded-xl bg-surface-container-lowest pr-24 pl-4 shadow-[0_2px_8px_rgba(74,52,38,0.04)] focus:ring-2 focus:ring-primary/30 focus:outline-none"
-              />
-              <button type="button" className="absolute right-1.5 flex items-center gap-1 rounded-lg bg-surface-container-low px-3 py-1.5 text-label-sm text-on-surface-variant transition-colors hover:bg-surface-container">
-                <Icon name="my_location" className="text-[16px] text-primary" />
-                현재 위치
-              </button>
-            </div>
+            <input
+              readOnly
+              value={
+                useAnyang ? '안양 평촌역' : !pos ? '위치 확인 중…' : pos === FALLBACK_LOCATION ? '안양 평촌역 (위치 권한 없음)' : '현재 위치'
+              }
+              className="h-12 w-full cursor-default rounded-xl bg-surface-container-lowest px-4 shadow-[0_2px_8px_rgba(74,52,38,0.04)] focus:ring-2 focus:ring-primary/30 focus:outline-none"
+            />
+            {/* 안양 위치 토글: on이면 안양 기준, off면 지금 위치 기준으로 추천 */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={useAnyang}
+              onClick={toggleAnyang}
+              className="flex items-center justify-between rounded-xl bg-surface-container-low px-4 py-2.5 text-label-md text-on-surface-variant transition-colors hover:bg-surface-container"
+            >
+              <span className="flex items-center gap-1.5">
+                <Icon name="my_location" className="text-[18px] text-primary" />
+                안양을 현재 위치로
+              </span>
+              <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${useAnyang ? 'bg-primary' : 'bg-outline-variant'}`}>
+                <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${useAnyang ? 'translate-x-5' : ''}`} />
+              </span>
+            </button>
           </div>
 
           <div className="flex flex-col gap-2.5">
