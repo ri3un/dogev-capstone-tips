@@ -23,6 +23,8 @@ interface Form {
   activity: 'LOW' | 'NORMAL' | 'HIGH'
   diseases: string[]
   allergies: string
+  // 사료 봉투 표기 "○g당 ○kcal" 두 칸 → 저장은 kcal/kg
+  foodGrams: string
   foodKcal: string
   carrier: boolean
 }
@@ -33,19 +35,25 @@ const DISEASES = ['신장', '췌장염', '비만', '관절', '피부']
 const DISEASE_KEY: Record<string, string> = { 신장: 'KIDNEY', 췌장염: 'PANCREATITIS', 비만: 'OBESITY', 관절: 'JOINT', 피부: 'SKIN' }
 const DISEASE_LABEL = Object.fromEntries(Object.entries(DISEASE_KEY).map(([k, v]) => [v, k]))
 const ACTIVITY = { LOW: '낮음', NORMAL: '보통', HIGH: '높음' } as const
-const EMPTY: Form = { name: '', breed: '', weight: '', birth: '', sex: '', neutered: null, memo: '', activity: 'NORMAL', diseases: [], allergies: '', foodKcal: '', carrier: false }
+const EMPTY: Form = { name: '', breed: '', weight: '', birth: '', sex: '', neutered: null, memo: '', activity: 'NORMAL', diseases: [], allergies: '', foodGrams: '', foodKcal: '', carrier: false }
+
+// "○g당 ○kcal" → kcal/kg (둘 중 하나라도 비면 null → 서버 기본값 3500)
+const kcalPerKg = (f: Pick<Form, 'foodGrams' | 'foodKcal'>) =>
+  f.foodGrams && f.foodKcal && Number(f.foodGrams) > 0 ? Math.round((Number(f.foodKcal) / Number(f.foodGrams)) * 1000) : null
 
 const toForm = (d: Dog): Form => ({
   name: d.name, breed: d.breed, weight: String(d.weightKg), birth: d.birthYm, sex: d.sex, neutered: d.neutered,
   memo: d.memo ?? '', activity: d.activityLevel ?? 'NORMAL', diseases: d.diseases.map((x) => DISEASE_LABEL[x] ?? x),
-  allergies: d.allergies.join(', '), foodKcal: d.foodKcalPerKg ? String(d.foodKcalPerKg) : '', carrier: d.hasCarrier,
+  allergies: d.allergies.join(', '), // 저장값 kcal/kg → 100g 기준으로 보여 줌 (3500 → 100g당 350kcal)
+  foodGrams: d.foodKcalPerKg ? '100' : '', foodKcal: d.foodKcalPerKg ? String(Math.round(d.foodKcalPerKg / 10)) : '',
+  carrier: d.hasCarrier,
 })
 const toInput = (f: Form): DogInput => ({
   name: f.name.trim(), breed: f.breed.trim(), weightKg: Number(f.weight), birthYm: f.birth, sex: f.sex || 'MALE',
   neutered: Boolean(f.neutered), memo: f.memo.trim() || null, activityLevel: f.activity, hasCarrier: f.carrier,
   diseases: f.diseases.map((d) => DISEASE_KEY[d] ?? d),
   allergies: f.allergies.split(',').map((a) => a.trim()).filter(Boolean),
-  foodKcalPerKg: f.foodKcal ? Number(f.foodKcal) : null,
+  foodKcalPerKg: kcalPerKg(f),
 })
 
 // 몸무게로 크기 자동 분류 (10kg 미만 소형, 25kg 미만 중형)
@@ -84,6 +92,10 @@ export default function DogFormPage() {
   }, [dog])
 
   const kg = Number(form.weight)
+  const foodPerKg = kcalPerKg(form)
+  // 한 칸만 채우거나 환산값이 서버 범위(1000~10000) 밖이면 저장 막음
+  const foodError = Boolean(form.foodGrams) !== Boolean(form.foodKcal) ? '두 칸 모두 입력해 주세요.'
+    : form.foodGrams && (foodPerKg == null || foodPerKg < 1000 || foodPerKg > 10000) ? '봉투 표기를 다시 확인해 주세요. (1kg당 1,000~10,000kcal)' : ''
   const errors = {
     name: !form.name.trim() ? '이름을 입력해 주세요.' : '',
     breed: !form.breed.trim() ? '견종을 입력해 주세요.' : '',
@@ -91,6 +103,7 @@ export default function DogFormPage() {
     birth: !form.birth || form.birth > thisMonth ? '생년월을 골라 주세요. (미래 날짜는 안 돼요)' : '',
     sex: !form.sex ? '성별을 골라 주세요.' : '',
     neutered: form.neutered === null ? '중성화 여부를 골라 주세요.' : '',
+    food: foodError,
   }
   const ok = Object.values(errors).every((e) => !e)
   const err = (k: keyof typeof errors) => (submitted ? errors[k] : '')
@@ -206,13 +219,26 @@ export default function DogFormPage() {
                   ))}
                 </div>
               </div>
-              <label className="flex flex-col gap-2">
-                <span className="text-label-lg font-semibold">사료 칼로리</span>
-                <div className="relative">
-                  <input value={form.foodKcal} onChange={(e) => set('foodKcal', e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="사료 봉투 뒷면 (예: 3300)" className={`${input} pr-20`} />
-                  <span className="absolute top-1/2 right-4 -translate-y-1/2 text-outline">kcal/kg</span>
+              <div className="flex flex-col gap-2">
+                <span className="text-label-lg font-semibold">사료 칼로리 (봉투 뒷면 표기)</span>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <input aria-label="사료 무게(g)" value={form.foodGrams} onChange={(e) => set('foodGrams', e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="100" className={`${input} pr-14`} />
+                    <span className="absolute top-1/2 right-4 -translate-y-1/2 text-outline">g당</span>
+                  </div>
+                  <div className="relative flex-1">
+                    <input aria-label="사료 칼로리(kcal)" value={form.foodKcal} onChange={(e) => set('foodKcal', e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="350" className={`${input} pr-14`} />
+                    <span className="absolute top-1/2 right-4 -translate-y-1/2 text-outline">kcal</span>
+                  </div>
                 </div>
-              </label>
+                {err('food') ? (
+                  <span className="text-label-sm text-error">{err('food')}</span>
+                ) : (
+                  <span className="text-label-sm text-outline">
+                    {foodPerKg ? `= ${foodPerKg.toLocaleString()}kcal/kg로 계산해요` : '비워 두면 3,500kcal/kg로 계산해요'}
+                  </span>
+                )}
+              </div>
               <div className="flex flex-col gap-2">
                 <span className="text-label-lg font-semibold">지병 (여러 개)</span>
                 <div className="flex flex-wrap gap-2">
