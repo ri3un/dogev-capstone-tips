@@ -18,8 +18,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # 캐시는 main·develop push 때 저장하고 PR은 읽기만 함 (기본 설정은 main에서만 저장해서 매번 의존성을 새로 받았음)
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew test --no-daemon
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - run: ./gradlew test
 
   frontend:
     runs-on: ubuntu-latest
